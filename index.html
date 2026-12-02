@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>City Lens</title>
+  <meta name="description" content="Pick any city: Claude finds free and cheap things to do, then your phone floats them over the camera, guides you there and collects stamps.">
+  <meta name="theme-color" content="#1d1537">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="City Lens">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="picker" class="picker">
+    <div class="pk-inner">
+      <div class="logo" aria-hidden="true">◎</div>
+      <h1>City <span class="lens">Lens</span></h1>
+      <p class="lede">Name a city. Claude searches the web for free and cheap things to do, checks them against the map, and builds you a walking adventure with stamps, quizzes and a daily hunt.</p>
+      <form id="pkForm" class="pk-form" autocomplete="off">
+        <label for="pkCity">Where are you?</label>
+        <input id="pkCity" placeholder="e.g. Wellington, Lisbon, Kyoto" maxlength="80" enterkeyhint="go">
+        <button class="btn primary big" type="submit">Explore this city</button>
+        <button class="btn ghost" type="button" id="pkHere">📍 Use where I am</button>
+      </form>
+      <div id="pkShared" class="pk-shared" hidden><h3>Ready to go (made by others)</h3><div id="pkList" class="pk-list"></div></div>
+      <div id="pkRun" class="pk-run" hidden>
+        <p class="pk-stage"><span id="pkStage">Starting…</span> <small><span id="pkCount"></span> · <span id="pkTime">0 s</span></small></p>
+        <div id="pkMapWrap" class="pk-map-wrap" hidden><div id="pkMap"></div></div>
+        <ol id="pkLog" class="pk-log"></ol>
+        <button class="btn primary big" id="pkGo" hidden>Start exploring</button>
+        <button class="btn ghost" id="pkRetry" hidden>Try again</button>
+      </div>
+      <p class="fine">Proof of concept: places come from Claude with web search and can be wrong. Check opening times before you go.</p>
+    </div>
+  </section>
+  <!-- Welcome / permissions -->
+  <section id="welcome" class="welcome">
+    <div class="welcome-inner">
+      <div class="logo" aria-hidden="true">◎</div>
+      <h1><span id="cityName">City</span> <span class="lens">Lens</span></h1>
+      <div class="install" id="install" hidden></div>
+      <p class="lede">Point your phone at the city. Find free and cheap things nearby, learn what you're looking at, and collect stamps along the way.</p>
+      <div id="pathBox" class="path-box" hidden>
+        <h2>What brings you to Brisbane?</h2>
+        <button class="path-btn" data-path="conf"><span>🎓</span><b>I'm here for ASCILITE 2026</b><small>Adds the conference venue and session quests</small></button>
+        <button class="path-btn" data-path="visit"><span>🌏</span><b>Just exploring Brisbane</b><small>The city, quests and the kuril hunt, any day</small></button>
+      </div>
+      <div id="joinBox">
+      <p class="invite" id="invite" hidden></p>
+      <label class="who">What's your name?
+        <input id="who" list="crewNames" placeholder="Type your name" autocomplete="given-name" maxlength="24">
+        <datalist id="crewNames"><option>David</option><option>Alice</option><option>Simon</option></datalist>
+      </label>
+      <button id="start" class="btn primary big">Start exploring</button>
+      <p class="fine">Needs camera, location and motion access. Your stamps stay on your phone until you choose to send your score to the crew.</p>
+      <button id="skipAR" class="btn ghost">No camera — just show the map</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- AR view -->
+  <section id="ar" class="view" hidden>
+    <video id="cam" playsinline muted autoplay></video>
+    <div class="sky" id="sky"></div>
+    <div id="horizon" class="horizon"></div>
+    <div id="pins" class="pins"></div>
+    <div class="edge left" id="edgeL"></div>
+    <div class="edge right" id="edgeR"></div>
+    <div class="hud-top">
+      <div class="compass" id="compass"><span id="headingTxt">—</span></div>
+      <div class="status" id="status">Finding you…</div>
+    </div>
+    <button class="hunt-chip" id="huntChip" hidden></button>
+    <button class="mission-bar" id="missionBar" hidden></button>
+    <button class="cam-nap" id="camNap" hidden>📷 Camera paused to save battery<br><small>Tap anywhere to wake it</small></button>
+    <div class="radar" id="radar" aria-hidden="true"><div class="sweep"></div><div class="me"></div></div>
+    <div class="guide" id="guide" hidden>
+      <div class="g-arrow-wrap"><div class="g-arrow" id="gArrow"><svg viewBox="0 0 100 140" aria-hidden="true"><path d="M50 4 96 70H66v66H34V70H4z"/></svg></div>
+        <div class="g-chev" aria-hidden="true"><span>︿</span><span>︿</span><span>︿</span></div></div>
+      <div class="g-hint" id="gHint">Finding the way…</div>
+      <div class="g-panel">
+        <div class="g-dest"><span id="gEmoji"></span><div><b id="gName"></b><small id="gMeta"></small></div></div>
+        <div class="g-btns">
+          <button id="gCam" class="g-btn">📷 Camera</button>
+          <button id="gEnd" class="g-btn end">End</button>
+        </div>
+      </div>
+    </div>
+    <div class="range">
+      <button data-r="600">600 m</button><button data-r="1500" class="on">1.5 km</button><button data-r="4000">4 km</button><button data-r="12000">All</button>
+    </div>
+  </section>
+
+  <!-- Map view -->
+  <section id="map" class="view" hidden><div id="leaflet"></div><button class="share-loc" id="shareLoc">📡 Share my location</button></section>
+
+  <!-- List / routes -->
+  <section id="list" class="view scroll" hidden>
+    <header class="sec-head">
+      <h2>Places</h2>
+      <div class="chips" id="costChips">
+        <button data-c="all" class="on">All</button><button data-c="0">Free</button><button data-c="1">Low cost</button><button data-c="2">Paid</button>
+      </div>
+    </header>
+    <div id="country" class="country"></div>
+    <h3 class="sub">Missions</h3>
+    <div id="missions" class="missions"></div>
+    <h3 class="sub">Ready-made routes</h3>
+    <div id="routes" class="routes"></div>
+    <h3 class="sub">Everything, nearest first</h3>
+    <div id="cards" class="cards"></div>
+  </section>
+
+  <!-- Passport -->
+  <section id="passport" class="view scroll" hidden>
+    <header class="sec-head"><h2 id="ppTitle">Passport</h2><p id="ppScore" class="score"></p></header>
+    <h3 class="sub">Crew feed</h3>
+    <div id="feed" class="feed"></div>
+    <h3 class="sub">Crew photos</h3>
+    <div id="photos" class="photos"></div>
+    <h3 class="sub">Crew leaderboard</h3>
+    <p class="fine" id="liveState"></p>
+    <div id="crew" class="crew"></div>
+    <p class="fine">Anyone can join: show them the QR code or send the invite link. To update the board, everyone taps <b>Send my score</b> in the group chat, and everyone else opens the link.</p>
+    <h3 class="sub">My stamps</h3>
+    <div id="stamps" class="stamps"></div>
+    <div class="pp-actions">
+      <button class="btn" id="shareApp">Invite someone (QR)</button>
+      <button class="btn" id="shareProgress">Send my score</button>
+      <button class="btn" id="rename">Change name</button>
+      <button class="btn" id="addHome" hidden>📲 Add to home screen</button>
+    </div>
+    <p class="fine">Stamps unlock when you're within about 150 m of a place. The quiz and the challenge can be done from anywhere.</p>
+    <h3 class="sub">Settings</h3>
+    <p class="fine"><label><input type="checkbox" id="saver"> 🔋 Battery saver: camera off by default, GPS relaxed except while guiding</label></p>
+    <p class="fine" id="pathLine"></p>
+    <p class="fine"><button class="btn" id="changeCity">🌏 Change city</button></p>
+    <p class="fine"><label><input type="checkbox" id="demo"> Demo mode (pretend I'm in the city centre)</label></p>
+    <p class="fine"><button class="linkish" id="tipsAgain">Show the tips again</button></p>
+    <p class="fine"><button class="linkish" id="reset">Reset my stamps</button></p>
+  </section>
+
+  <nav class="tabs" id="tabs" hidden>
+    <button data-v="ar" class="on"><span>◎</span>Lens</button>
+    <button data-v="map"><span>⌖</span>Map</button>
+    <button data-v="list"><span>☰</span>Places</button>
+    <button data-v="passport"><span>✦</span>Passport</button>
+  </nav>
+
+  <div class="backdrop" id="backdrop" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="popfeed" id="popfeed" aria-live="polite"></div>
+  <input type="file" id="photoIn" accept="image/*" hidden>
+  <input type="file" id="photoCam" accept="image/*" capture="environment" hidden>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="city.js"></script>
+  <script>
+    // if the app script fails to start, at least say so instead of showing a dead screen
+    window.addEventListener('error', function (e) { if (!window.__lens) { var w = document.getElementById('welcome'); if (w && !document.getElementById('bootErr')) { var p = document.createElement('p'); p.id = 'bootErr'; p.className = 'fine'; p.style.color = '#f2b134'; p.textContent = 'Something went wrong loading the app. Close this tab and open the link again. (' + (e.message || 'error') + ')'; w.querySelector('.welcome-inner').appendChild(p); } } });
+  </script>
+</body>
+</html>

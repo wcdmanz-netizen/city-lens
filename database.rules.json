@@ -1,0 +1,66 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "crews": {
+      "$crew": {
+        "m": {
+          ".read": true,
+          "$device": {
+            ".write": true,
+            ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('pts').isNumber() && newData.child('pts').val() >= 0 && newData.child('pts').val() <= 1000 && newData.child('t').isNumber() && (!newData.child('s').exists() || (newData.child('s').isString() && newData.child('s').val().length <= 600)) && (!newData.child('q').exists() || (newData.child('q').isString() && newData.child('q').val().length <= 200))"
+          }
+        },
+        "f": {
+          ".read": true,
+          "$id": {
+            ".write": "!data.exists()",
+            ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('x').isString() && newData.child('x').val().length <= 120 && newData.child('e').isString() && newData.child('e').val().length <= 8 && newData.child('t').isNumber()"
+          }
+        },
+        "tr": {
+          ".read": true,
+          "$day": {
+            ".write": "!data.exists()",
+            ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('t').isNumber()"
+          }
+        },
+        "loc": {
+          ".read": true,
+          "$device": {
+            ".write": true,
+            ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('t').isNumber()"
+          }
+        },
+        "ph": {
+          ".read": true,
+          "$id": {
+            ".write": "!data.exists()",
+            ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('x').isString() && newData.child('x').val().length <= 120 && newData.child('t').isNumber()"
+          }
+        },
+        "pd": {
+          ".read": true,
+          "$id": {
+            ".write": "!data.exists()",
+            ".validate": "newData.isString() && newData.val().length <= 140000 && newData.val().beginsWith('data:image/jpeg;base64,')"
+          }
+        }
+      }
+    },
+    "cities": {
+      ".read": true,
+      "$slug": {
+        ".write": true,
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 120 && newData.child('json').isString() && newData.child('json').val().length <= 300000 && newData.child('t').isNumber()"
+      }
+    },
+    "idx": {
+      ".read": true,
+      "$slug": {
+        ".write": true,
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 120 && newData.child('t').isNumber()"
+      }
+    }
+  }
+}
